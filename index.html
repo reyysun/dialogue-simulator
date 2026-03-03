@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Генератор диалогов мессенджера</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            grid-template-rows: 1fr auto;
+            background: #e4e6eb;
+        }
+
+        .message {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            max-width: 70%;
+        }
+
+        .message.left {
+            align-self: flex-start;
+        }
+
+        .message.right {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.animate .avatar,
+        .message.animate img.avatar {
+            animation: avatarSlideIn 0.3s ease-out;
+        }
+
+        .message.animate .avatar.no-animate,
+        .message.animate img.avatar.no-animate {
+            animation: none;
+        }
+
+        .message.animate .message-bubble {
+            animation: bubbleSlideIn 0.3s ease-out;
+        }
+
+        @keyframes avatarSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes bubbleSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .message-bubble {
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 100%;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.left .message-bubble {
+            background: var(--bubble-color-1, #ffffff);
+            color: var(--text-color-1, #000000);
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .message.right .message-bubble {
+            background: var(--bubble-color-2, #0084ff);
+            color: var(--text-color-2, #ffffff);
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* Диалоговое окно */
+        .chat-container {
+            grid-column: 1 / 2;
+            grid-row: 1 / 2;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--main-window-color, #f0f2f5);
+        }
+
+        /* Ручка для изменения размера */
+        .resizer {
+            grid-column: 1 / 2;
+            grid-row: 1 / 2;
+            width: 10px;
+            cursor: col-resize;
+            position: relative;
+            z-index: 10;
+            justify-self: end;
+            display: flex;
+            align-items: center;
+        }
+
+        .resizer::before {
+            content: '';
+            width: 4px;
+            height: 40px;
+            background: #ccc;
+            border-radius: 2px;
+            transition: background 0.2s;
+        }
+
+        .resizer:hover::before {
+            background: #0084ff;
+        }
+
+        .resizer.resizing::before {
+            background: #0084ff;
+        }
+
+        /* Панель настроек */
+        .settings-panel {
+            grid-column: 2 / 3;
+            grid-row: 1 / 3;
+            background: #ffffff;
+            border-left: 1px solid #ccc;
+            padding: 20px;
+        }
+
+        .settings-panel h2 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .settings-section {
+            margin-bottom: 25px;
+        }
+
+        .settings-section h3 {
+            font-size: 15px;
+            margin-bottom: 15px;
+            color: #444;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .settings-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .settings-input:focus {
+            border-color: #0084ff;
+        }
+
+        .settings-input[type="file"] {
+            padding: 6px;
+        }
+
+        .settings-btn {
+            width: 100%;
+            padding: 10px;
+            background: #0084ff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .settings-btn:hover {
+            background: #0066cc;
+        }
+
+        .settings-btn:active {
+            transform: scale(0.98);
+        }
+
+        .checkbox-group {
+            margin-bottom: 10px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #444;
+            cursor: pointer;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .checkbox-label span {
+            user-select: none;
+        }
+
+        .color-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .color-input {
+            flex: 1;
+            font-family: monospace;
+            text-transform: uppercase;
+        }
+
+        .color-picker {
+            width: 40px;
+            height: 36px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            padding: 2px;
+        }
+
+        .color-picker::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        .color-picker::-webkit-color-swatch {
+            border: none;
+            border-radius: 4px;
+        }
+
+        .color-picker::-moz-color-swatch {
+            border: none;
+            border-radius: 4px;
+        }
+
+        /* Панель ввода */
+        .input-panel {
+            grid-column: 1 / 2;
+            grid-row: 2 / 3;
+            background: #ffffff;
+            border-top: 1px solid #ddd;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 20px;
+        }
+
+        .input-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+        }
+
+        .input-section.left {
+            align-items: flex-start;
+        }
+
+        .input-section.right {
+            align-items: flex-end;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            width: 100%;
+        }
+
+        .input-section.left .input-row {
+            flex-direction: row;
+        }
+
+        .input-section.right .input-row {
+            flex-direction: row-reverse;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .message-input:focus {
+            border-color: #0084ff;
+        }
+
+        .avatar-select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            background: #fff;
+        }
+
+        .avatar-select:disabled {
+            background: #f5f5f5;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .send-btn {
+            padding: 10px 20px;
+            background: #0084ff;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #0066cc;
+        }
+
+        .send-btn:active {
+            transform: scale(0.98);
+        }
+
+        .section-label {
+            font-size: 12px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        .input-section.left .section-label {
+            align-self: flex-start;
+        }
+
+        .input-section.right .section-label {
+            align-self: flex-end;
+        }
+
+        /* Разделитель */
+        .divider {
+            width: 2px;
+            height: 60px;
+            background: #ddd;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Диалоговое окно -->
+    <div class="chat-container" id="chatContainer"></div>
+    
+    <!-- Ручка для изменения размера -->
+    <div class="resizer" id="resizer"></div>
+
+    <!-- Панель настроек -->
+    <div class="settings-panel">
+        <h2>⚙️ Настройки</h2>
+
+        <div class="settings-section">
+            <h3>Создать пользователя</h3>
+            <div class="form-group">
+                <label>Имя пользователя</label>
+                <input type="text" class="settings-input" id="newUserName" placeholder="Введите имя">
+            </div>
+            <div class="form-group">
+                <label>Аватар</label>
+                <input type="file" class="settings-input" id="newUserAvatar" accept="image/*">
+            </div>
+            <button class="settings-btn" onclick="addUser()">Добавить пользователя</button>
+        </div>
+
+        <div class="settings-section">
+            <h3>Отображение аватарок</h3>
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="showAvatarLeft" checked>
+                    <span>Отображать аватарку слева</span>
+                </label>
+            </div>
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="showAvatarRight">
+                    <span>Отображать аватарку справа</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>Анимация</h3>
+            <div class="checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="enableAnimation" checked>
+                    <span>Плавное появление сообщений</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>Цвет</h3>
+            <div class="form-group">
+                <label>Цвет основного окна</label>
+                <div class="color-input-row">
+                    <input type="text" class="settings-input color-input" id="mainWindowColor" value="#f0f2f5" placeholder="#f0f2f5">
+                    <input type="color" class="color-picker" id="mainWindowColorPicker" value="#f0f2f5">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Цвет облака собеседника 1</label>
+                <div class="color-input-row">
+                    <input type="text" class="settings-input color-input" id="bubbleColor1" value="#ffffff" placeholder="#ffffff">
+                    <input type="color" class="color-picker" id="bubbleColor1Picker" value="#ffffff">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Цвет текста собеседника 1</label>
+                <div class="color-input-row">
+                    <input type="text" class="settings-input color-input" id="textColor1" value="#000000" placeholder="#000000">
+                    <input type="color" class="color-picker" id="textColor1Picker" value="#000000">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Цвет облака собеседника 2</label>
+                <div class="color-input-row">
+                    <input type="text" class="settings-input color-input" id="bubbleColor2" value="#0084ff" placeholder="#0084ff">
+                    <input type="color" class="color-picker" id="bubbleColor2Picker" value="#0084ff">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Цвет текста собеседника 2</label>
+                <div class="color-input-row">
+                    <input type="text" class="settings-input color-input" id="textColor2" value="#ffffff" placeholder="#ffffff">
+                    <input type="color" class="color-picker" id="textColor2Picker" value="#ffffff">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Панель ввода -->
+    <div class="input-panel">
+        <!-- Левая сторона (собеседник 1) -->
+        <div class="input-section left">
+            <span class="section-label">Собеседник 1</span>
+            <div class="input-row">
+                <select class="avatar-select" id="avatar1">
+                    <option value="👤">👤 Пользователь 1</option>
+                    <option value="👨">👨 Мужчина</option>
+                    <option value="👩">👩 Женщина</option>
+                    <option value="🧑">🧑 Человек</option>
+                    <option value="👱">👱 Блондин(ка)</option>
+                    <option value="🧔">🧔 С бородой</option>
+                    <option value="👴">👴 Пожилой</option>
+                    <option value="👶">👶 Ребёнок</option>
+                </select>
+                <input type="text" class="message-input" id="messageInput1" placeholder="Введите сообщение...">
+                <button class="send-btn" onclick="sendMessage('left')">Отправить</button>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Правая сторона (собеседник 2) -->
+        <div class="input-section right">
+            <span class="section-label">Собеседник 2</span>
+            <div class="input-row">
+                <button class="send-btn" onclick="sendMessage('right')">Отправить</button>
+                <input type="text" class="message-input" id="messageInput2" placeholder="Введите сообщение...">
+                <select class="avatar-select" id="avatar2">
+                    <option value="👤">👤 Пользователь 2</option>
+                    <option value="👨">👨 Мужчина</option>
+                    <option value="👩">👩 Женщина</option>
+                    <option value="🧑">🧑 Человек</option>
+                    <option value="👱">👱 Блондин(ка)</option>
+                    <option value="🧔">🧔 С бородой</option>
+                    <option value="👴">👴 Пожилой</option>
+                    <option value="👶">👶 Ребёнок</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Хранилище пользовательских аватаров
+        const customAvatars = [];
+        // Последний отправитель для каждой стороны
+        let lastSenderLeft = null;
+        let lastSenderRight = null;
+
+        function sendMessage(side) {
+            const chatContainer = document.getElementById('chatContainer');
+            const inputId = side === 'left' ? 'messageInput1' : 'messageInput2';
+            const avatarId = side === 'left' ? 'avatar1' : 'avatar2';
+            
+            const input = document.getElementById(inputId);
+            const avatarSelect = document.getElementById(avatarId);
+            const messageText = input.value.trim();
+            const avatar = avatarSelect.value;
+
+            if (messageText === '') return;
+
+            // Проверяем, нужно ли отображать аватарку для этой стороны
+            const showAvatarSetting = side === 'left' 
+                ? document.getElementById('showAvatarLeft').checked
+                : document.getElementById('showAvatarRight').checked;
+
+            // Определяем текущего отправителя (сторона + аватар)
+            const currentSender = `${side}_${avatar}`;
+            const lastSender = side === 'left' ? lastSenderLeft : lastSenderRight;
+
+            // Если тот же отправитель - скрываем аватарку у предыдущего сообщения
+            if (currentSender === lastSender) {
+                const messages = chatContainer.querySelectorAll(`.message.${side}`);
+                const lastMessage = messages[messages.length - 1];
+                if (lastMessage) {
+                    const avatarEl = lastMessage.querySelector('.avatar, img.avatar');
+                    if (avatarEl) {
+                        avatarEl.style.visibility = 'hidden';
+                    }
+                }
+            }
+
+            // Обновляем последнего отправителя
+            if (side === 'left') {
+                lastSenderLeft = currentSender;
+            } else {
+                lastSenderRight = currentSender;
+            }
+
+            // Создаём элемент сообщения
+            const messageDiv = document.createElement('div');
+            const enableAnimation = document.getElementById('enableAnimation').checked;
+            // Проверяем, нужно ли анимировать аватарку (не анимируем, если тот же отправитель)
+            const useAvatarAnimation = enableAnimation && currentSender !== lastSender;
+            
+            messageDiv.className = `message ${side}${enableAnimation ? ' animate' : ''}`;
+            
+            // Проверяем, является ли аватар изображением (URL)
+            if (avatar.startsWith('data:image')) {
+                if (showAvatarSetting) {
+                    if (useAvatarAnimation) {
+                        messageDiv.innerHTML = `
+                            <img class="avatar" src="${avatar}" alt="avatar">
+                            <div class="message-bubble">${escapeHtml(messageText)}</div>
+                        `;
+                    } else {
+                        messageDiv.innerHTML = `
+                            <img class="avatar no-animate" src="${avatar}" alt="avatar">
+                            <div class="message-bubble">${escapeHtml(messageText)}</div>
+                        `;
+                    }
+                } else {
+                    messageDiv.innerHTML = `
+                        <div class="message-bubble">${escapeHtml(messageText)}</div>
+                    `;
+                }
+            } else {
+                if (showAvatarSetting) {
+                    if (useAvatarAnimation) {
+                        messageDiv.innerHTML = `
+                            <div class="avatar">${avatar}</div>
+                            <div class="message-bubble">${escapeHtml(messageText)}</div>
+                        `;
+                    } else {
+                        messageDiv.innerHTML = `
+                            <div class="avatar no-animate">${avatar}</div>
+                            <div class="message-bubble">${escapeHtml(messageText)}</div>
+                        `;
+                    }
+                } else {
+                    messageDiv.innerHTML = `
+                        <div class="message-bubble">${escapeHtml(messageText)}</div>
+                    `;
+                }
+            }
+
+            chatContainer.appendChild(messageDiv);
+
+            // Прокрутка вниз
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            // Очистка поля ввода
+            input.value = '';
+            input.focus();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function addUser() {
+            const nameInput = document.getElementById('newUserName');
+            const avatarInput = document.getElementById('newUserAvatar');
+            const name = nameInput.value.trim();
+            const file = avatarInput.files[0];
+
+            if (name === '') {
+                alert('Введите имя пользователя');
+                return;
+            }
+
+            if (!file) {
+                alert('Выберите изображение для аватара');
+                return;
+            }
+
+            // Читаем файл как Data URL
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const avatarUrl = e.target.result;
+                
+                // Сохраняем пользователя
+                customAvatars.push({ name, avatar: avatarUrl });
+
+                // Добавляем в select-ы
+                addAvatarToSelects(name, avatarUrl);
+
+                // Очищаем поля
+                nameInput.value = '';
+                avatarInput.value = '';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function addAvatarToSelects(name, avatarUrl) {
+            const avatar1 = document.getElementById('avatar1');
+            const avatar2 = document.getElementById('avatar2');
+
+            // Создаём опции с изображением
+            const option1 = createAvatarOption(name, avatarUrl);
+            const option2 = createAvatarOption(name, avatarUrl);
+
+            avatar1.add(option1);
+            avatar2.add(option2);
+        }
+
+        function createAvatarOption(name, avatarUrl) {
+            const option = document.createElement('option');
+            option.value = avatarUrl;
+            option.textContent = name;
+            return option;
+        }
+
+        // Отправка по Enter
+        document.getElementById('messageInput1').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage('left');
+        });
+
+        document.getElementById('messageInput2').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage('right');
+        });
+
+        // Обработчики чекбоксов отображения аватарок
+        document.getElementById('showAvatarLeft').addEventListener('change', function(e) {
+            document.getElementById('avatar1').disabled = !e.target.checked;
+        });
+
+        document.getElementById('showAvatarRight').addEventListener('change', function(e) {
+            document.getElementById('avatar2').disabled = !e.target.checked;
+        });
+
+        // Инициализация состояния select-ов при загрузке
+        document.getElementById('avatar1').disabled = !document.getElementById('showAvatarLeft').checked;
+        document.getElementById('avatar2').disabled = !document.getElementById('showAvatarRight').checked;
+
+        // Обработчики изменения цвета
+        const mainWindowColorInput = document.getElementById('mainWindowColor');
+        const mainWindowColorPicker = document.getElementById('mainWindowColorPicker');
+        const bubbleColor1Input = document.getElementById('bubbleColor1');
+        const bubbleColor1Picker = document.getElementById('bubbleColor1Picker');
+        const textColor1Input = document.getElementById('textColor1');
+        const textColor1Picker = document.getElementById('textColor1Picker');
+        const bubbleColor2Input = document.getElementById('bubbleColor2');
+        const bubbleColor2Picker = document.getElementById('bubbleColor2Picker');
+        const textColor2Input = document.getElementById('textColor2');
+        const textColor2Picker = document.getElementById('textColor2Picker');
+
+        function isValidHex(color) {
+            return /^#[0-9A-Fa-f]{6}$/.test(color);
+        }
+
+        // Синхронизация текстового поля и пикера для основного окна
+        mainWindowColorPicker.addEventListener('input', function(e) {
+            mainWindowColorInput.value = e.target.value;
+            document.documentElement.style.setProperty('--main-window-color', e.target.value);
+        });
+
+        mainWindowColorInput.addEventListener('change', function(e) {
+            let color = e.target.value;
+            if (!color.startsWith('#')) color = '#' + color;
+            if (isValidHex(color)) {
+                mainWindowColorPicker.value = color;
+                document.documentElement.style.setProperty('--main-window-color', color);
+            }
+        });
+
+        // Синхронизация для облака собеседника 1
+        bubbleColor1Picker.addEventListener('input', function(e) {
+            bubbleColor1Input.value = e.target.value;
+            document.documentElement.style.setProperty('--bubble-color-1', e.target.value);
+        });
+
+        bubbleColor1Input.addEventListener('change', function(e) {
+            let color = e.target.value;
+            if (!color.startsWith('#')) color = '#' + color;
+            if (isValidHex(color)) {
+                bubbleColor1Picker.value = color;
+                document.documentElement.style.setProperty('--bubble-color-1', color);
+            }
+        });
+
+        // Синхронизация для текста собеседника 1
+        textColor1Picker.addEventListener('input', function(e) {
+            textColor1Input.value = e.target.value;
+            document.documentElement.style.setProperty('--text-color-1', e.target.value);
+        });
+
+        textColor1Input.addEventListener('change', function(e) {
+            let color = e.target.value;
+            if (!color.startsWith('#')) color = '#' + color;
+            if (isValidHex(color)) {
+                textColor1Picker.value = color;
+                document.documentElement.style.setProperty('--text-color-1', color);
+            }
+        });
+
+        // Синхронизация для облака собеседника 2
+        bubbleColor2Picker.addEventListener('input', function(e) {
+            bubbleColor2Input.value = e.target.value;
+            document.documentElement.style.setProperty('--bubble-color-2', e.target.value);
+        });
+
+        bubbleColor2Input.addEventListener('change', function(e) {
+            let color = e.target.value;
+            if (!color.startsWith('#')) color = '#' + color;
+            if (isValidHex(color)) {
+                bubbleColor2Picker.value = color;
+                document.documentElement.style.setProperty('--bubble-color-2', color);
+            }
+        });
+
+        // Синхронизация для текста собеседника 2
+        textColor2Picker.addEventListener('input', function(e) {
+            textColor2Input.value = e.target.value;
+            document.documentElement.style.setProperty('--text-color-2', e.target.value);
+        });
+
+        textColor2Input.addEventListener('change', function(e) {
+            let color = e.target.value;
+            if (!color.startsWith('#')) color = '#' + color;
+            if (isValidHex(color)) {
+                textColor2Picker.value = color;
+                document.documentElement.style.setProperty('--text-color-2', color);
+            }
+        });
+
+        // Изменение размера окна
+        const resizer = document.getElementById('resizer');
+        const body = document.body;
+        let isResizing = false;
+
+        resizer.addEventListener('mousedown', function(e) {
+            isResizing = true;
+            resizer.classList.add('resizing');
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (!isResizing) return;
+
+            const newWidth = e.clientX;
+            const minWidth = 300;
+            const maxWidth = window.innerWidth - 280;
+
+            if (newWidth >= minWidth && newWidth <= maxWidth) {
+                body.style.gridTemplateColumns = newWidth + 'px 280px';
+            }
+        });
+
+        document.addEventListener('mouseup', function() {
+            if (isResizing) {
+                isResizing = false;
+                resizer.classList.remove('resizing');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+        });
+    </script>
+</body>
+</html>
